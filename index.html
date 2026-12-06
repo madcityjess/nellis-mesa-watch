@@ -862,8 +862,6 @@
   function animateHide(w, id){
     if(!w || !id) return;
     w._suppressClick = true;
-    fadeOtherGhosts(w);          // hiding again dismisses any previous ghost
-    clearGhostTimer(w);
     var it = findItemById(id);
     var closeTs = it ? Number(it["Date Closed"]) || 0 : 0;
     state.hidden[id] = { closeTs: closeTs, hiddenAt: Math.floor(Date.now() / 1000) };
@@ -878,23 +876,15 @@
       card.style.opacity = "0";
     }
     setTimeout(function(){
-      // Swap in a same-height ghost; undo by swiping it right (deeper green, like the Hidden tab).
-      w._ghostActive = true;
-      w.setAttribute("data-mode", "undo");
-      w.innerHTML = '<div class="swipe-bg">Undo ↺</div>' +
-        '<div class="undo-ghost"><span class="undo-label">Item hidden</span>' +
-        '<button type="button" class="undo-inline">Undo</button></div>';
-      w.style.height = h + "px";
-      w._fading = false; w._ghostDone = false; w._ghostDragging = false;
-      bindGhostGesture(w, id);
-      scheduleGhostFade(w);
+      // Smooth fade out and remove - no undo mechanism
+      w.style.transition = "opacity .3s ease";
+      w.style.opacity = "0";
+      if(w.parentNode) w.parentNode.removeChild(w);
     }, 300);
   }
 
   function undoHide(w, id){
     if(w && w._ghostDone) return;
-    if(w) w._ghostDone = true;
-    clearGhostTimer(w);
     delete state.hidden[id];
     saveHidden();
     state._restoreId = id;       // render() fades the card back into the same slot
@@ -906,68 +896,6 @@
     }
     setTimeout(function(){ render(); }, 250);
   }
-
-  function bindGhostGesture(w, id){
-    var ghost = w.querySelector(".undo-ghost");
-    if(!ghost) return;
-    var startX = 0, startY = 0, curX = 0, dragging = false, decided = false;
-
-    ghost.addEventListener("touchstart", function(ev){
-      if(ev.touches.length > 1) return;
-      clearGhostTimer(w);        // pause auto-dismiss while touching
-      var t = ev.changedTouches[0];
-      dragging = true; decided = false;
-      startX = t.clientX; startY = t.clientY; curX = 0;
-      w._ghostDragging = true;
-      ghost.style.transition = "none";
-    }, {passive: true});
-
-    ghost.addEventListener("touchmove", function(ev){
-      if(!dragging) return;
-      var t = ev.changedTouches[0];
-      var x = t.clientX - startX, y = t.clientY - startY;
-      if(!decided){
-        if(Math.abs(x) < 8 && Math.abs(y) < 8) return;
-        if(Math.abs(x) > Math.abs(y) * 1.2){ decided = true; }
-        else { dragging = false; ghost.style.transition = "transform .2s ease"; ghost.style.transform = ""; return; }
-      }
-      ev.preventDefault();
-      curX = Math.max(0, x);     // undo is swipe-right only
-      ghost.style.transform = "translateX(" + curX + "px)";
-    }, {passive: false});
-
-    ghost.addEventListener("touchend", function(){
-      if(!dragging) return;
-      dragging = false; w._ghostDragging = false;
-      if(curX > 72){ undoHide(w, id); }
-      else {
-        if(Math.abs(curX) > 6) w._ghostDone = true; // a cancelled drag shouldn't click-undo
-        ghost.style.transition = "transform .24s ease";
-        ghost.style.transform = "";
-        scheduleGhostFade(w);
-      }
-    });
-    ghost.addEventListener("touchcancel", function(){
-      dragging = false; w._ghostDragging = false;
-      ghost.style.transition = "transform .2s ease"; ghost.style.transform = "";
-      scheduleGhostFade(w);
-    });
-
-    // Mouse users can click the ghost (or its Undo pill); on touch, undo is swipe-only.
-    ghost.addEventListener("click", function(ev){
-      ev.preventDefault(); ev.stopPropagation();
-      if(window.matchMedia && !window.matchMedia("(hover:hover)").matches) return;
-      undoHide(w, id);
-    });
-  }
-
-  // Any real scroll dismisses ghosts (they were only there for a quick undo).
-  window.addEventListener("scroll", function(){
-    Array.prototype.forEach.call(document.querySelectorAll(".card-wrap .undo-ghost"), function(g){
-      var w = g.closest(".card-wrap");
-      if(w && !w._fading && !w._ghostDragging) fadeGhost(w);
-    });
-  }, {passive: true});
 
   function animateUnhide(w, id){
     if(!w || !id) return;
