@@ -857,32 +857,7 @@
     return (window.matchMedia && window.matchMedia("(hover:hover)").matches) ? 5000 : UNDO_MS;
   }
 
-  function clearGhostTimer(w){
-    if(w && w._ghostTimer){ clearTimeout(w._ghostTimer); w._ghostTimer = null; }
-  }
-  function scheduleGhostFade(w){
-    clearGhostTimer(w);
-    if(!w) return;
-    w._ghostTimer = setTimeout(function(){ fadeGhost(w); }, undoDelay());
-  }
 
-  function fadeGhost(w){
-    if(!w || w._fading) return;
-    w._fading = true;
-    clearGhostTimer(w);
-    w.style.transition = "height .5s ease, opacity .5s ease, margin-bottom .5s ease";
-    w.style.height = "0px";
-    w.style.opacity = "0";
-    w.style.marginBottom = "-12px"; // eat the grid gap so the collapse has no snap
-    setTimeout(function(){ if(w.parentNode) w.parentNode.removeChild(w); }, 540);
-  }
-
-  function fadeOtherGhosts(exceptW){
-    Array.prototype.forEach.call(document.querySelectorAll(".card-wrap .undo-ghost"), function(g){
-      var w = g.closest(".card-wrap");
-      if(w && w !== exceptW) fadeGhost(w);
-    });
-  }
 
   function animateHide(w, id){
     if(!w || !id) return;
